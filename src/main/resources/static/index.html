@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>25/15/50/10 Finance Rule Manager</title>
+    <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- AUTHENTICATION VIEW -->
+    <main id="auth-view" class="auth-wrapper">
+        <div class="auth-card">
+            <div class="brand-header">
+                <div class="brand-pill">25 / 15 / 50 / 10</div>
+                <h1>Finance Rule Manager</h1>
+                <p class="subtitle">Smart bucket budgeting, inter-bucket borrows &amp; vault</p>
+            </div>
+
+            <!-- Login Panel -->
+            <section id="panel-login" class="auth-panel">
+                <h2>Sign In</h2>
+                <form id="form-login" class="stack-form">
+                    <label>
+                        Username or Email
+                        <input type="text" id="login-username" required autocomplete="username" placeholder="Enter username or email" />
+                    </label>
+                    <label>
+                        Password
+                        <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter password" />
+                    </label>
+                    <button type="submit" class="btn btn-primary full-width">Sign In</button>
+                </form>
+
+                <div id="google-signin-section" class="google-section hidden">
+                    <div class="divider"><span>or</span></div>
+                    <div id="google-btn-container" class="google-btn-wrap"></div>
+                </div>
+
+                <div class="auth-links">
+                    <button type="button" class="link-btn" data-switch="panel-register">Create an account</button>
+                    <button type="button" class="link-btn" data-switch="panel-forgot">Forgot password?</button>
+                </div>
+            </section>
+
+            <!-- Register Panel -->
+            <section id="panel-register" class="auth-panel hidden">
+                <h2>Create Account</h2>
+                <form id="form-register" class="stack-form">
+                    <label>
+                        Username
+                        <input type="text" id="reg-username" required minlength="3" maxlength="100" placeholder="Choose a username" />
+                    </label>
+                    <label>
+                        Email
+                        <input type="email" id="reg-email" required placeholder="you@gmail.com" />
+                    </label>
+                    <label>
+                        Password
+                        <input type="password" id="reg-password" required minlength="6" placeholder="At least 6 characters" />
+                    </label>
+                    <button type="submit" class="btn btn-primary full-width">Register &amp; Send OTP</button>
+                </form>
+                <div class="auth-links">
+                    <button type="button" class="link-btn" data-switch="panel-login">Back to Sign In</button>
+                </div>
+            </section>
+
+            <!-- Registration OTP Verification Panel -->
+            <section id="panel-verify-otp" class="auth-panel hidden">
+                <h2>Verify Your Email</h2>
+                <p class="muted-text">Enter the 6-digit code sent to <strong id="verify-email-display"></strong>.</p>
+                <div class="spam-alert">
+                    Didn't see the OTP email? Please check your Spam or Junk folder in Gmail — verification emails sometimes land there. The code expires in 10 minutes.
+                </div>
+                <form id="form-verify-otp" class="stack-form">
+                    <input type="hidden" id="verify-email-input" />
+                    <label>
+                        6-Digit OTP
+                        <input type="text" id="verify-otp-code" required maxlength="6" pattern="\d{6}" placeholder="123456" />
+                    </label>
+                    <button type="submit" class="btn btn-primary full-width">Verify &amp; Activate</button>
+                </form>
+                <div class="auth-links">
+                    <button type="button" id="btn-resend-reg-otp" class="link-btn">Resend OTP</button>
+                    <button type="button" class="link-btn" data-switch="panel-login">Back to Sign In</button>
+                </div>
+            </section>
+
+            <!-- Forgot Password Panel -->
+            <section id="panel-forgot" class="auth-panel hidden">
+                <h2>Forgot Password</h2>
+                <p class="muted-text">Enter your registered email to receive a 6-digit reset OTP.</p>
+                <form id="form-forgot" class="stack-form">
+                    <label>
+                        Registered Email
+                        <input type="email" id="forgot-email" required placeholder="you@gmail.com" />
+                    </label>
+                    <button type="submit" class="btn btn-primary full-width">Send Reset OTP</button>
+                </form>
+                <div class="auth-links">
+                    <button type="button" class="link-btn" data-switch="panel-login">Back to Sign In</button>
+                </div>
+            </section>
+
+            <!-- Reset Password OTP Panel -->
+            <section id="panel-reset-otp" class="auth-panel hidden">
+                <h2>Reset Password</h2>
+                <p class="muted-text">Resetting password for <strong id="reset-email-display"></strong>.</p>
+                <div class="spam-alert">
+                    Didn't see the OTP email? Please check your Spam or Junk folder in Gmail — verification emails sometimes land there. The code expires in 10 minutes.
+                </div>
+                <form id="form-reset-otp" class="stack-form">
+                    <input type="hidden" id="reset-email-input" />
+                    <label>
+                        6-Digit Reset OTP
+                        <input type="text" id="reset-otp-code" required maxlength="6" pattern="\d{6}" placeholder="123456" />
+                    </label>
+                    <label>
+                        New Password
+                        <input type="password" id="reset-new-password" required minlength="6" placeholder="At least 6 characters" />
+                    </label>
+                    <button type="submit" class="btn btn-primary full-width">Reset Password</button>
+                </form>
+                <div class="auth-links">
+                    <button type="button" id="btn-resend-reset-otp" class="link-btn">Resend OTP</button>
+                    <button type="button" class="link-btn" data-switch="panel-login">Back to Sign In</button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- DASHBOARD VIEW -->
+    <div id="dashboard-view" class="hidden">
+        <header class="topbar">
+            <div class="topbar-left">
+                <span class="brand-pill">25 / 15 / 50 / 10</span>
+                <span class="topbar-title">Finance Rule Manager</span>
+            </div>
+            <div class="topbar-right">
+                <span id="ist-clock" class="ist-badge" title="Indian Standard Time (IST)"></span>
+                <div class="net-total-badge">
+                    <span>Net Total</span>
+                    <strong id="net-total-value">0.00</strong>
+                </div>
+                <span id="current-user-label" class="user-badge"></span>
+                <button id="btn-logout" class="btn btn-ghost btn-sm">Logout</button>
+            </div>
+        </header>
+
+        <div class="container">
+            <!-- 4 Buckets Grid -->
+            <section class="buckets-grid" id="buckets-grid"></section>
+
+            <!-- Quick Bucket In/Out Modal -->
+            <div id="bucket-modal" class="modal-backdrop hidden">
+                <div class="modal-card">
+                    <div class="modal-header">
+                        <h3 id="bucket-modal-title">Bucket Transaction</h3>
+                        <button type="button" id="btn-close-modal" class="btn btn-ghost btn-sm">✕</button>
+                    </div>
+                    <form id="form-bucket-tx" class="stack-form">
+                        <input type="hidden" id="btx-bucket" />
+                        <input type="hidden" id="btx-type" />
+                        <label>
+                            Amount
+                            <input type="number" id="btx-amount" step="0.01" min="0.01" required placeholder="0.00" />
+                        </label>
+                        <label>
+                            Date
+                            <input type="date" id="btx-date" required />
+                        </label>
+                        <label>
+                            Description
+                            <input type="text" id="btx-desc" maxlength="400" placeholder="Optional note" />
+                        </label>
+                        <div class="modal-actions">
+                            <button type="button" id="btn-cancel-modal" class="btn btn-ghost">Cancel</button>
+                            <button type="submit" id="btx-submit-btn" class="btn btn-primary">Confirm</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Bucket Transactions History Modal -->
+            <div id="bucket-history-modal" class="modal-backdrop hidden">
+                <div class="modal-card modal-lg">
+                    <div class="modal-header">
+                        <div>
+                            <h3 id="bhist-title">Bucket Transactions</h3>
+                            <span id="bhist-count" class="muted-text"></span>
+                        </div>
+                        <button type="button" id="btn-close-bhist" class="btn btn-ghost btn-sm">✕</button>
+                    </div>
+                    <div class="bucket-summary-strip" id="bhist-summary"></div>
+                    <div class="modal-scroll-body table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Type</th>
+                                    <th class="num-col">Amount</th>
+                                    <th>Description</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bhist-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auto-Split History Modal -->
+            <div id="split-history-modal" class="modal-backdrop hidden">
+                <div class="modal-card modal-lg">
+                    <div class="modal-header">
+                        <div>
+                            <h3>Auto-Split History</h3>
+                            <span id="shist-count" class="muted-text"></span>
+                        </div>
+                        <button type="button" id="btn-close-shist" class="btn btn-ghost btn-sm">✕</button>
+                    </div>
+                    <div class="modal-scroll-body">
+                        <div id="splits-list" class="splits-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Auto-Split & Borrow Row -->
+            <div class="two-col-grid">
+                <!-- Auto-Split Income -->
+                <section class="card">
+                    <div class="section-header">
+                        <h2>Auto-Split Income (25/15/50/10)</h2>
+                        <button type="button" id="btn-open-split-history" class="btn btn-ghost btn-sm">History →</button>
+                    </div>
+                    <form id="form-split" class="stack-form">
+                        <div class="form-row">
+                            <label>
+                                Total Income
+                                <input type="number" id="split-amount" step="0.01" min="0.01" required placeholder="e.g. 10000.00" />
+                            </label>
+                            <label>
+                                Date
+                                <input type="date" id="split-date" required />
+                            </label>
+                        </div>
+                        <label>
+                            Description
+                            <input type="text" id="split-desc" maxlength="400" placeholder="e.g. Monthly Salary" />
+                        </label>
+                        <div class="split-preview" id="split-preview">
+                            <div><span>25%</span><strong id="prev-25">0.00</strong></div>
+                            <div><span>15%</span><strong id="prev-15">0.00</strong></div>
+                            <div><span>50%</span><strong id="prev-50">0.00</strong></div>
+                            <div><span>10%</span><strong id="prev-10">0.00</strong></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Split &amp; Credit Buckets</button>
+                    </form>
+                </section>
+
+                <!-- Borrow Funds -->
+                <section class="card">
+                    <h2>Borrow Between Buckets</h2>
+                    <form id="form-borrow" class="stack-form">
+                        <div class="form-row">
+                            <label>
+                                Lender Bucket
+                                <select id="borrow-lender">
+                                    <option value="50%" selected>50%</option>
+                                    <option value="25%">25%</option>
+                                    <option value="15%">15%</option>
+                                    <option value="10%">10%</option>
+                                </select>
+                            </label>
+                            <label>
+                                Borrower Bucket
+                                <select id="borrow-borrower">
+                                    <option value="15%" selected>15%</option>
+                                    <option value="25%">25%</option>
+                                    <option value="50%">50%</option>
+                                    <option value="10%">10%</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="form-row">
+                            <label>
+                                Amount
+                                <input type="number" id="borrow-amount" step="0.01" min="0.01" required placeholder="0.00" />
+                            </label>
+                            <label>
+                                Date
+                                <input type="date" id="borrow-date" required />
+                            </label>
+                        </div>
+                        <label>
+                            Note
+                            <input type="text" id="borrow-note" maxlength="400" placeholder="Reason for borrowing" />
+                        </label>
+                        <button type="submit" class="btn btn-accent">Borrow Funds</button>
+                    </form>
+                </section>
+            </div>
+
+            <!-- Active Pending Refunds -->
+            <section class="card">
+                <div class="section-header">
+                    <h2>Pending Refunds Tracker</h2>
+                    <label class="toggle-label">
+                        <input type="checkbox" id="toggle-settled" />
+                        Show Settled History
+                    </label>
+                </div>
+                <div id="borrows-list" class="borrows-list"></div>
+            </section>
+
+            <!-- Transactions & Date-Range PDF Report -->
+            <section class="card">
+                <div class="section-header">
+                    <h2>Transactions &amp; PDF Report</h2>
+                    <div class="filter-bar">
+                        <input type="date" id="filter-from" title="From Date" />
+                        <input type="date" id="filter-to" title="To Date" />
+                        <select id="filter-bucket">
+                            <option value="ALL">All Buckets</option>
+                            <option value="25%">25%</option>
+                            <option value="15%">15%</option>
+                            <option value="50%">50%</option>
+                            <option value="10%">10%</option>
+                        </select>
+                        <button type="button" id="btn-filter-tx" class="btn btn-ghost btn-sm">Filter</button>
+                        <button type="button" id="btn-download-pdf" class="btn btn-primary btn-sm">Download PDF</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Bucket</th>
+                                <th>Type</th>
+                                <th class="num-col">Amount</th>
+                                <th>Description</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tx-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Document Vault (Supabase Storage) -->
+            <section class="card">
+                <div class="section-header">
+                    <h2>Document Vault (Previous PDFs &amp; Receipts)</h2>
+                    <form id="form-upload-doc" class="upload-bar">
+                        <input type="file" id="doc-file-input" required />
+                        <button type="submit" class="btn btn-primary btn-sm">Upload (Max 20MB)</button>
+                    </form>
+                </div>
+                <div id="documents-list" class="documents-list"></div>
+            </section>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
