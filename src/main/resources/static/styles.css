@@ -631,6 +631,17 @@ input:focus, select:focus {
     padding: 16px;
 }
 
+.modal-backdrop.modal-top {
+    z-index: 1650;
+}
+
+.action-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
 .modal-card {
     background: var(--surface);
     border: 1px solid var(--border);

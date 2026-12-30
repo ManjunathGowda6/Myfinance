@@ -227,6 +227,42 @@
                 </div>
             </div>
 
+            <!-- Edit Transaction Modal -->
+            <div id="edit-tx-modal" class="modal-backdrop modal-top hidden">
+                <div class="modal-card">
+                    <div class="modal-header">
+                        <h3 id="etx-title">Edit Transaction</h3>
+                        <button type="button" id="btn-close-etx" class="btn btn-ghost btn-sm">✕</button>
+                    </div>
+                    <form id="form-edit-tx" class="stack-form">
+                        <input type="hidden" id="etx-id" />
+                        <label id="etx-type-wrap">
+                            Type
+                            <select id="etx-type">
+                                <option value="OUT">OUT (Expense)</option>
+                                <option value="DIRECT_IN">DIRECT_IN (+ In)</option>
+                            </select>
+                        </label>
+                        <label>
+                            Amount
+                            <input type="number" id="etx-amount" step="0.01" min="0.01" required placeholder="0.00" />
+                        </label>
+                        <label>
+                            Date
+                            <input type="date" id="etx-date" required />
+                        </label>
+                        <label>
+                            Description
+                            <input type="text" id="etx-desc" maxlength="400" placeholder="Description" />
+                        </label>
+                        <div class="modal-actions">
+                            <button type="button" id="btn-cancel-etx" class="btn btn-ghost">Cancel</button>
+                            <button type="submit" id="etx-submit-btn" class="btn btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
             <!-- Auto-Split & Borrow Row -->
             <div class="two-col-grid">
                 <!-- Auto-Split Income -->

@@ -39,6 +39,13 @@ public class FinanceController {
             String description
     ) {}
 
+    public record UpdateTxRequest(
+            String type,
+            @NotNull BigDecimal amount,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            String description
+    ) {}
+
     @GetMapping("/buckets")
     public ResponseEntity<Map<String, Object>> getBuckets(@AuthenticationPrincipal UserPrincipal user) {
         return ResponseEntity.ok(financeService.getDashboard(user.userId()));
@@ -74,6 +81,16 @@ public class FinanceController {
     ) {
         return ResponseEntity.ok(financeService.bucketTransaction(
                 user.userId(), req.bucketName(), req.type(), req.amount(), req.date(), req.description()));
+    }
+
+    @PutMapping("/transactions/{id}")
+    public ResponseEntity<Map<String, Object>> updateTransaction(
+            @AuthenticationPrincipal UserPrincipal user,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateTxRequest req
+    ) {
+        return ResponseEntity.ok(financeService.updateTransaction(
+                user.userId(), id, req.type(), req.amount(), req.date(), req.description()));
     }
 
     @DeleteMapping("/transactions/{id}")

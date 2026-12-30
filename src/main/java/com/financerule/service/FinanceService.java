@@ -413,6 +413,132 @@ public class FinanceService {
     }
 
     @Transactional
+    public Map<String, Object> updateTransaction(
+            Long userId,
+            Long txId,
+            String requestedType,
+            BigDecimal amount,
+            LocalDate txDate,
+            String description
+    ) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Amount must be greater than zero.");
+        }
+
+        record ExistingTx(long bucketId, String bucketName, String type, BigDecimal amount, LocalDate txDate, String description, String splitGroupId) {}
+
+        List<ExistingTx> found = jdbcTemplate.query(
+                """
+                SELECT t.bucket_id, b.name AS bucket_name, t.type, t.amount, t.tx_date, t.description, t.split_group_id
+                FROM finance_transactions t
+                JOIN finance_buckets b ON t.bucket_id = b.id
+                WHERE t.id = ? AND t.user_id = ?
+                FOR UPDATE OF t
+                """,
+                (rs, rowNum) -> new ExistingTx(
+                        rs.getLong("bucket_id"),
+                        rs.getString("bucket_name"),
+                        rs.getString("type"),
+                        rs.getBigDecimal("amount"),
+                        rs.getObject("tx_date", LocalDate.class),
+                        rs.getString("description"),
+                        rs.getString("split_group_id")
+                ),
+                txId, userId
+        );
+
+        if (found.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Transaction not found.");
+        }
+
+        ExistingTx oldTx = found.get(0);
+        if (!"DIRECT_IN".equals(oldTx.type()) && !"OUT".equals(oldTx.type()) && !"SPLIT_IN".equals(oldTx.type())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Borrow and refund transactions must be managed in the Pending Refunds Tracker.");
+        }
+
+        String newType;
+        if ("SPLIT_IN".equals(oldTx.type())) {
+            newType = "SPLIT_IN";
+        } else if (requestedType == null || requestedType.isBlank()) {
+            newType = oldTx.type();
+        } else if ("DIRECT_IN".equals(requestedType) || "OUT".equals(requestedType)) {
+            newType = requestedType;
+        } else {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Transaction type must be DIRECT_IN or OUT.");
+        }
+
+        BigDecimal newAmount = amount.setScale(2, RoundingMode.HALF_UP);
+        LocalDate newDate = txDate != null ? txDate : oldTx.txDate();
+        String newDesc = (description != null && !description.isBlank())
+                ? description.trim()
+                : ("OUT".equals(newType) ? "Bucket expense" : ("DIRECT_IN".equals(newType) ? "Direct top-up" : oldTx.description()));
+
+        jdbcTemplate.update(
+                """
+                UPDATE finance_transactions
+                SET type = ?, amount = ?, tx_date = ?, description = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                newType, newAmount, Date.valueOf(newDate), newDesc, txId, userId
+        );
+
+        BigDecimal oldSigned = "OUT".equals(oldTx.type()) ? oldTx.amount().negate() : oldTx.amount();
+        BigDecimal newSigned = "OUT".equals(newType) ? newAmount.negate() : newAmount;
+        BigDecimal balanceDelta = newSigned.subtract(oldSigned);
+
+        BucketDto updatedBucket = null;
+        if (balanceDelta.compareTo(BigDecimal.ZERO) != 0) {
+            List<BucketDto> updated = jdbcTemplate.query(
+                    """
+                    UPDATE finance_buckets
+                    SET balance = balance + ?
+                    WHERE id = ? AND user_id = ?
+                    RETURNING id, name, balance
+                    """,
+                    (rs, rowNum) -> new BucketDto(rs.getLong("id"), rs.getString("name"), rs.getBigDecimal("balance")),
+                    balanceDelta, oldTx.bucketId(), userId
+            );
+            if (!updated.isEmpty()) {
+                updatedBucket = updated.get(0);
+            }
+        }
+
+        DashboardCacheService.UserSnapshot snap = cacheService.get(userId);
+        if (snap != null) {
+            final BucketDto bucketSnapshot = updatedBucket;
+            List<BucketDto> newBuckets = bucketSnapshot == null
+                    ? snap.buckets()
+                    : snap.buckets().stream()
+                        .map(b -> b.id().equals(bucketSnapshot.id()) ? bucketSnapshot : b)
+                        .toList();
+            BigDecimal netTotal = newBuckets.stream()
+                    .map(BucketDto::balance)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            TransactionDto updatedTxDto = new TransactionDto(
+                    txId, oldTx.bucketName(), newType, newAmount, newDate, newDesc, oldTx.splitGroupId());
+            List<TransactionDto> newTxs = snap.transactions().stream()
+                    .map(t -> t.id().equals(txId) ? updatedTxDto : t)
+                    .sorted(Comparator.comparing(TransactionDto::txDate).thenComparing(TransactionDto::id).reversed())
+                    .toList();
+
+            List<SplitHistoryDto> newSplits = "SPLIT_IN".equals(newType)
+                    ? extractSplitHistoryFromDtos(newTxs)
+                    : snap.splits();
+
+            cacheService.put(userId, new DashboardCacheService.UserSnapshot(
+                    newBuckets, netTotal, newSplits, snap.borrows(), newTxs, snap.documents()));
+        }
+
+        return Map.of(
+                "message", "Transaction updated and bucket balance adjusted.",
+                "bucketName", oldTx.bucketName(),
+                "newBalance", updatedBucket != null ? updatedBucket.balance() : BigDecimal.ZERO
+        );
+    }
+
+    @Transactional
     public TransactionDto bucketTransaction(
             Long userId,
             String bucketName,

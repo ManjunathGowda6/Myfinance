@@ -11,6 +11,7 @@
         buckets: [],
         borrows: [],
         transactions: [],
+        txById: new Map(),
         isFiltered: false,
         activeBucketModal: null,
         txLimit: TX_INITIAL_LIMIT
@@ -339,6 +340,7 @@
         state.buckets = dash.buckets || [];
         state.borrows = dash.borrows || [];
         state.transactions = dash.transactions || [];
+        state.txById = new Map(state.transactions.map((t) => [String(t.id), t]));
         renderBuckets(dash);
         renderSplits(dash.splits || []);
         renderBorrows(state.borrows);
@@ -422,19 +424,26 @@
         const html = [];
         for (let i = 0; i < rows.length; i++) {
             const tx = rows[i];
+            state.txById.set(String(tx.id), tx);
             const amt = Number(tx.amount);
             const isIn = tx.type === 'SPLIT_IN' || tx.type === 'DIRECT_IN' || tx.type === 'BORROW_IN' || tx.type === 'REFUND_IN';
             if (isIn) totalIn += amt;
             else totalOut += amt;
 
-            const canDelete = tx.type === 'DIRECT_IN' || tx.type === 'OUT' || tx.type === 'SPLIT_IN';
+            const canModify = tx.type === 'DIRECT_IN' || tx.type === 'OUT' || tx.type === 'SPLIT_IN';
+            const actionsHtml = canModify
+                ? `<div class="action-btns">
+                        <button type="button" class="btn btn-ghost btn-sm btn-edit-tx" data-tx-id="${tx.id}">Edit</button>
+                        <button type="button" class="btn btn-danger btn-sm btn-del-tx" data-tx-id="${tx.id}">Delete</button>
+                   </div>`
+                : '<span class="muted-text">—</span>';
             html.push(`
                 <tr>
                     <td>${tx.txDate}</td>
                     <td>${tx.type}</td>
                     <td class="num-col ${isIn ? '' : 'negative-balance'}">${isIn ? '+' : '-'}${amt.toFixed(2)}</td>
                     <td>${escapeHtml(tx.description || '')}</td>
-                    <td>${canDelete ? `<button type="button" class="btn btn-danger btn-sm btn-del-tx" data-tx-id="${tx.id}">Delete</button>` : '<span class="muted-text">—</span>'}</td>
+                    <td>${actionsHtml}</td>
                 </tr>
             `);
         }
@@ -452,10 +461,80 @@
     }
 
     $('bhist-tbody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('.btn-edit-tx');
+        if (editBtn) {
+            openEditTxModal(editBtn.getAttribute('data-tx-id'));
+            return;
+        }
         const delBtn = e.target.closest('.btn-del-tx');
         if (delBtn) {
             deleteSingleTransaction(delBtn.getAttribute('data-tx-id'), delBtn, state.activeBucketModal);
         }
+    });
+
+    function openEditTxModal(txId) {
+        const tx = state.txById.get(String(txId));
+        if (!tx) return;
+
+        $('etx-id').value = tx.id;
+        $('etx-title').textContent = `Edit ${tx.bucketName} Transaction`;
+        $('etx-amount').value = Number(tx.amount).toFixed(2);
+        $('etx-date').value = tx.txDate;
+        $('etx-desc').value = tx.description || '';
+
+        const typeSelect = $('etx-type');
+        const typeWrap = $('etx-type-wrap');
+        if (tx.type === 'SPLIT_IN') {
+            typeWrap.classList.add('hidden');
+        } else {
+            typeWrap.classList.remove('hidden');
+            typeSelect.value = tx.type === 'DIRECT_IN' ? 'DIRECT_IN' : 'OUT';
+        }
+
+        $('edit-tx-modal').classList.remove('hidden');
+        $('etx-amount').focus();
+    }
+
+    function closeEditTxModal() {
+        $('edit-tx-modal').classList.add('hidden');
+    }
+
+    $('btn-close-etx').addEventListener('click', closeEditTxModal);
+    $('btn-cancel-etx').addEventListener('click', closeEditTxModal);
+    $('edit-tx-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'edit-tx-modal') closeEditTxModal();
+    });
+
+    $('form-edit-tx').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const txId = $('etx-id').value;
+        const tx = state.txById.get(String(txId));
+        const btn = $('etx-submit-btn');
+        const payload = {
+            amount: Number($('etx-amount').value),
+            date: $('etx-date').value,
+            description: $('etx-desc').value
+        };
+        if (tx && tx.type !== 'SPLIT_IN') {
+            payload.type = $('etx-type').value;
+        }
+
+        await withBusy(btn, async () => {
+            try {
+                await api(`/api/transactions/${txId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(payload)
+                });
+                closeEditTxModal();
+                showToast('Transaction updated and bucket balance adjusted.');
+                await refreshAll();
+                if (state.activeBucketModal && !$('bucket-history-modal').classList.contains('hidden')) {
+                    await openBucketHistory(state.activeBucketModal);
+                }
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
     });
 
     async function deleteSingleTransaction(txId, btn, refreshBucketModalName = null) {
@@ -729,7 +808,13 @@
         const html = [];
         for (let i = 0; i < limit; i++) {
             const tx = rows[i];
-            const canDelete = tx.type === 'DIRECT_IN' || tx.type === 'OUT' || tx.type === 'SPLIT_IN';
+            const canModify = tx.type === 'DIRECT_IN' || tx.type === 'OUT' || tx.type === 'SPLIT_IN';
+            const actionsHtml = canModify
+                ? `<div class="action-btns">
+                        <button type="button" class="btn btn-ghost btn-sm btn-edit-tx" data-tx-id="${tx.id}">Edit</button>
+                        <button type="button" class="btn btn-danger btn-sm btn-del-tx" data-tx-id="${tx.id}">Delete</button>
+                   </div>`
+                : '<span class="muted-text">—</span>';
             html.push(`
                 <tr>
                     <td>${tx.txDate}</td>
@@ -737,7 +822,7 @@
                     <td>${tx.type}</td>
                     <td class="num-col">${Number(tx.amount).toFixed(2)}</td>
                     <td>${escapeHtml(tx.description || '')}</td>
-                    <td>${canDelete ? `<button type="button" class="btn btn-danger btn-sm btn-del-tx" data-tx-id="${tx.id}">Delete</button>` : '<span class="muted-text">—</span>'}</td>
+                    <td>${actionsHtml}</td>
                 </tr>
             `);
         }
@@ -774,6 +859,11 @@
         if (e.target.closest('.btn-show-less-tx')) {
             state.txLimit = TX_INITIAL_LIMIT;
             renderTransactions(state.transactions);
+            return;
+        }
+        const editBtn = e.target.closest('.btn-edit-tx');
+        if (editBtn) {
+            openEditTxModal(editBtn.getAttribute('data-tx-id'));
             return;
         }
         const delBtn = e.target.closest('.btn-del-tx');
