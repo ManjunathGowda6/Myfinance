@@ -32,9 +32,15 @@ $GitExe = Find-Git
 
 function Invoke-Git {
     param([string[]]$GitArgs)
-    & $GitExe @GitArgs
-    if ($LASTEXITCODE -ne 0) {
-        throw "git $($GitArgs -join ' ') failed with exit code $LASTEXITCODE"
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $GitExe -c core.safecrlf=false @GitArgs
+        if ($LASTEXITCODE -ne 0) {
+            throw "git $($GitArgs -join ' ') failed with exit code $LASTEXITCODE"
+        }
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
 }
 
