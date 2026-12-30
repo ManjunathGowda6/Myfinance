@@ -357,7 +357,7 @@
         const html = (data.buckets || []).map((b) => {
             const bal = Number(b.balance);
             const isOthers = b.name === 'Others';
-            const title = isOthers ? 'Others (No Control)' : `${b.name} Bucket`;
+            const title = isOthers ? 'Others' : `${b.name} Bucket`;
             return `
                 <div class="bucket-card${isOthers ? ' bucket-others' : ''}" role="button" tabindex="0" data-open-bucket="${b.name}">
                     <div class="bucket-top">
