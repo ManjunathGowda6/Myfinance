@@ -4,6 +4,7 @@ import com.financerule.entity.AppUser;
 import com.financerule.repository.AppUserRepository;
 import com.financerule.service.BucketInitializer;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,15 +24,18 @@ public class DataSeeder implements CommandLineRunner {
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final BucketInitializer bucketInitializer;
+    private final JdbcTemplate jdbcTemplate;
 
     public DataSeeder(
             AppUserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            BucketInitializer bucketInitializer
+            BucketInitializer bucketInitializer,
+            JdbcTemplate jdbcTemplate
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.bucketInitializer = bucketInitializer;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -53,6 +57,18 @@ public class DataSeeder implements CommandLineRunner {
                 userRepository.save(user);
             }
             bucketInitializer.ensureBucketsExist(user);
+        }
+
+        // Ensure all existing users (including registered & Google users) have all 5 buckets
+        for (String bucketName : BucketInitializer.BUCKET_NAMES) {
+            jdbcTemplate.update(
+                    """
+                    INSERT INTO finance_buckets (user_id, name, balance)
+                    SELECT id, ?, 0.00 FROM app_users
+                    ON CONFLICT (user_id, name) DO NOTHING
+                    """,
+                    bucketName
+            );
         }
     }
 }

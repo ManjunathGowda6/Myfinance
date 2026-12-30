@@ -2,6 +2,8 @@
     const TOKEN_KEY = 'finance_rule_jwt';
     const USER_KEY = 'finance_rule_user';
 
+    const TX_INITIAL_LIMIT = 10;
+
     const state = {
         token: localStorage.getItem(TOKEN_KEY) || null,
         username: localStorage.getItem(USER_KEY) || '',
@@ -11,7 +13,7 @@
         transactions: [],
         isFiltered: false,
         activeBucketModal: null,
-        showAllTx: false
+        txLimit: TX_INITIAL_LIMIT
     };
 
     const $ = (id) => document.getElementById(id);
@@ -352,12 +354,15 @@
 
         const html = (data.buckets || []).map((b) => {
             const bal = Number(b.balance);
+            const isOthers = b.name === 'Others';
+            const title = isOthers ? 'Others (No Control)' : `${b.name} Bucket`;
             return `
-                <div class="bucket-card" role="button" tabindex="0" data-open-bucket="${b.name}">
+                <div class="bucket-card${isOthers ? ' bucket-others' : ''}" role="button" tabindex="0" data-open-bucket="${b.name}">
                     <div class="bucket-top">
-                        <span class="bucket-name">${b.name} Bucket</span>
+                        <span class="bucket-name">${title}</span>
                         <span class="bucket-hint">History →</span>
                     </div>
+                    ${isOthers ? '<span class="bucket-sub-tag">Fixed / External • No Auto-Split</span>' : ''}
                     <div class="bucket-balance ${bal < 0 ? 'negative-balance' : ''}">${bal.toFixed(2)}</div>
                     <div class="bucket-actions">
                         <button type="button" class="btn btn-success btn-sm" data-bucket="${b.name}" data-type="DIRECT_IN">+ In</button>
@@ -709,11 +714,9 @@
 
     // Transactions & PDF Report
     $('btn-filter-tx').addEventListener('click', () => {
-        state.showAllTx = false;
+        state.txLimit = TX_INITIAL_LIMIT;
         refreshAll();
     });
-
-    const TX_PAGE_LIMIT = 100;
 
     function renderTransactions(rows) {
         const tbody = $('tx-tbody');
@@ -722,7 +725,7 @@
             return;
         }
 
-        const limit = state.showAllTx ? rows.length : Math.min(rows.length, TX_PAGE_LIMIT);
+        const limit = Math.min(rows.length, state.txLimit);
         const html = [];
         for (let i = 0; i < limit; i++) {
             const tx = rows[i];
@@ -738,11 +741,23 @@
                 </tr>
             `);
         }
-        if (rows.length > limit) {
+
+        if (rows.length > limit || limit > TX_INITIAL_LIMIT) {
+            const nextTarget = Math.min(rows.length, state.txLimit * 2);
+            const showMoreBtn = rows.length > limit
+                ? `<button type="button" class="btn btn-ghost btn-sm btn-show-more-tx">Show More (${limit} → ${nextTarget})</button>`
+                : '';
+            const showLessBtn = limit > TX_INITIAL_LIMIT
+                ? `<button type="button" class="btn btn-ghost btn-sm btn-show-less-tx">Show Less</button>`
+                : '';
             html.push(`
                 <tr>
-                    <td colspan="6" style="text-align:center;">
-                        <button type="button" class="btn btn-ghost btn-sm btn-show-all-tx">Show all ${rows.length} transactions</button>
+                    <td colspan="6">
+                        <div class="tx-pagination-bar">
+                            <span class="tx-pagination-info">Showing ${limit} of ${rows.length}</span>
+                            ${showMoreBtn}
+                            ${showLessBtn}
+                        </div>
                     </td>
                 </tr>
             `);
@@ -751,8 +766,13 @@
     }
 
     $('tx-tbody').addEventListener('click', (e) => {
-        if (e.target.closest('.btn-show-all-tx')) {
-            state.showAllTx = true;
+        if (e.target.closest('.btn-show-more-tx')) {
+            state.txLimit = state.txLimit * 2;
+            renderTransactions(state.transactions);
+            return;
+        }
+        if (e.target.closest('.btn-show-less-tx')) {
+            state.txLimit = TX_INITIAL_LIMIT;
             renderTransactions(state.transactions);
             return;
         }

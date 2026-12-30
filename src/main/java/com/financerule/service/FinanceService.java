@@ -54,12 +54,12 @@ public class FinanceService {
                 (rs, rowNum) -> new BucketDto(rs.getLong("id"), rs.getString("name"), rs.getBigDecimal("balance")),
                 userId
         );
-        Map<String, BucketDto> byName = HashMap.newHashMap(4);
+        Map<String, BucketDto> byName = HashMap.newHashMap(5);
         for (BucketDto b : rawBuckets) {
             byName.put(b.name(), b);
         }
 
-        List<BucketDto> ordered = new ArrayList<>(4);
+        List<BucketDto> ordered = new ArrayList<>(5);
         BigDecimal netTotal = BigDecimal.ZERO;
         for (String name : BucketInitializer.BUCKET_NAMES) {
             BucketDto b = byName.get(name);
@@ -114,12 +114,14 @@ public class FinanceService {
                 share25, share15, share50, share10, userId
         );
 
-        Map<String, BucketDto> byName = new HashMap<>();
+        Map<String, BucketDto> byName = HashMap.newHashMap(5);
         for (BucketDto b : updatedBuckets) {
             byName.put(b.name(), b);
         }
-        if (byName.size() < 4) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "One or more finance buckets are missing.");
+        for (String required : BucketInitializer.SPLIT_BUCKET_NAMES) {
+            if (!byName.containsKey(required)) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "One or more finance buckets are missing.");
+            }
         }
 
         // 1 SQL round-trip: multi-row insert all 4 SPLIT_IN rows and return generated ids
@@ -142,12 +144,14 @@ public class FinanceService {
 
         DashboardCacheService.UserSnapshot snap = cacheService.get(userId);
         if (snap != null) {
-            List<BucketDto> orderedBuckets = new ArrayList<>(4);
+            List<BucketDto> orderedBuckets = new ArrayList<>(5);
             BigDecimal netTotal = BigDecimal.ZERO;
             for (String name : BucketInitializer.BUCKET_NAMES) {
                 BucketDto b = byName.get(name);
-                orderedBuckets.add(b);
-                netTotal = netTotal.add(b.balance());
+                if (b != null) {
+                    orderedBuckets.add(b);
+                    netTotal = netTotal.add(b.balance());
+                }
             }
 
             SplitHistoryDto addedSplit = new SplitHistoryDto(splitGroupId, effectiveDate, normalized, desc, splits);
@@ -207,7 +211,7 @@ public class FinanceService {
             SplitHistoryDto existing = grouped.get(tx.splitGroupId());
             if (existing == null) {
                 Map<String, BigDecimal> shares = LinkedHashMap.newLinkedHashMap(4);
-                for (String name : BucketInitializer.BUCKET_NAMES) {
+                for (String name : BucketInitializer.SPLIT_BUCKET_NAMES) {
                     shares.put(name, BigDecimal.ZERO);
                 }
                 shares.put(tx.bucketName(), tx.amount());
@@ -310,7 +314,7 @@ public class FinanceService {
             for (BucketDto b : updatedBuckets) {
                 byName.put(b.name(), b);
             }
-            List<BucketDto> orderedBuckets = new ArrayList<>(4);
+            List<BucketDto> orderedBuckets = new ArrayList<>(5);
             BigDecimal netTotal = BigDecimal.ZERO;
             for (String name : BucketInitializer.BUCKET_NAMES) {
                 BucketDto b = byName.get(name);

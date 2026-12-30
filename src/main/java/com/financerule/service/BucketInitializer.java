@@ -14,7 +14,8 @@ import java.util.stream.Collectors;
 @Service
 public class BucketInitializer {
 
-    public static final List<String> BUCKET_NAMES = List.of("25%", "15%", "50%", "10%");
+    public static final List<String> SPLIT_BUCKET_NAMES = List.of("25%", "15%", "50%", "10%");
+    public static final List<String> BUCKET_NAMES = List.of("25%", "15%", "50%", "10%", "Others");
 
     private final FinanceBucketRepository bucketRepository;
 
